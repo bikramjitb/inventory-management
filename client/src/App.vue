@@ -1,43 +1,69 @@
 <template>
   <div class="app">
-    <header class="top-nav">
-      <div class="nav-container">
-        <div class="logo">
-          <h1>{{ t('nav.companyName') }}</h1>
-          <span class="subtitle">{{ t('nav.subtitle') }}</span>
+    <!-- LEFT SIDEBAR -->
+    <aside :class="['sidebar', { collapsed }]">
+      <div class="sidebar-brand">
+        <div class="brand-content">
+          <div v-show="!collapsed" class="brand-full">
+            <h1>{{ t('nav.companyName') }}</h1>
+            <span class="sidebar-subtitle">{{ t('nav.subtitle') }}</span>
+          </div>
+          <div v-show="collapsed" class="brand-icon">IMS</div>
         </div>
-        <nav class="nav-tabs">
-          <router-link to="/" :class="{ active: $route.path === '/' }">
-            {{ t('nav.overview') }}
-          </router-link>
-          <router-link to="/inventory" :class="{ active: $route.path === '/inventory' }">
-            {{ t('nav.inventory') }}
-          </router-link>
-          <router-link to="/orders" :class="{ active: $route.path === '/orders' }">
-            {{ t('nav.orders') }}
-          </router-link>
-          <router-link to="/spending" :class="{ active: $route.path === '/spending' }">
-            {{ t('nav.finance') }}
-          </router-link>
-          <router-link to="/demand" :class="{ active: $route.path === '/demand' }">
-            {{ t('nav.demandForecast') }}
-          </router-link>
-          <router-link to="/reports" :class="{ active: $route.path === '/reports' }">
-            Reports
-          </router-link>
-        </nav>
-        <LanguageSwitcher />
+        <button class="sidebar-toggle" @click="toggleSidebar" :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+          {{ collapsed ? '›' : '‹' }}
+        </button>
+      </div>
+      <nav class="sidebar-nav">
+        <router-link to="/" class="sidebar-link" :class="{ active: $route.path === '/' }" title="Overview">
+          <span class="sidebar-icon">⬡</span>
+          <span v-show="!collapsed">{{ t('nav.overview') }}</span>
+        </router-link>
+        <router-link to="/inventory" class="sidebar-link" :class="{ active: $route.path === '/inventory' }" title="Inventory">
+          <span class="sidebar-icon">◫</span>
+          <span v-show="!collapsed">{{ t('nav.inventory') }}</span>
+        </router-link>
+        <router-link to="/orders" class="sidebar-link" :class="{ active: $route.path === '/orders' }" title="Orders">
+          <span class="sidebar-icon">≡</span>
+          <span v-show="!collapsed">{{ t('nav.orders') }}</span>
+        </router-link>
+        <router-link to="/spending" class="sidebar-link" :class="{ active: $route.path === '/spending' }" title="Finance">
+          <span class="sidebar-icon">◈</span>
+          <span v-show="!collapsed">{{ t('nav.finance') }}</span>
+        </router-link>
+        <router-link to="/demand" class="sidebar-link" :class="{ active: $route.path === '/demand' }" title="Demand Forecast">
+          <span class="sidebar-icon">↗</span>
+          <span v-show="!collapsed">{{ t('nav.demandForecast') }}</span>
+        </router-link>
+        <router-link to="/reports" class="sidebar-link" :class="{ active: $route.path === '/reports' }" title="Reports">
+          <span class="sidebar-icon">▦</span>
+          <span v-show="!collapsed">Reports</span>
+        </router-link>
+        <router-link to="/restocking" class="sidebar-link" :class="{ active: $route.path === '/restocking' }" title="Restocking">
+          <span class="sidebar-icon">⟳</span>
+          <span v-show="!collapsed">Restocking</span>
+        </router-link>
+      </nav>
+      <div class="sidebar-footer">
+        <div v-show="!collapsed"><LanguageSwitcher /></div>
         <ProfileMenu
           @show-profile-details="showProfileDetails = true"
           @show-tasks="showTasks = true"
         />
       </div>
-    </header>
-    <FilterBar />
-    <main class="main-content">
-      <router-view />
-    </main>
+    </aside>
 
+    <!-- RIGHT CONTENT -->
+    <div class="content-area">
+      <div class="content-filter-bar">
+        <FilterBar />
+      </div>
+      <main class="content-main">
+        <router-view />
+      </main>
+    </div>
+
+    <!-- MODALS -->
     <ProfileDetailsModal
       :is-open="showProfileDetails"
       @close="showProfileDetails = false"
@@ -55,7 +81,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { api } from './api'
 import { useAuth } from './composables/useAuth'
 import { useI18n } from './composables/useI18n'
@@ -146,7 +172,23 @@ export default {
       }
     }
 
-    onMounted(loadTasks)
+    // Sidebar collapse
+    const collapsed = ref(false)
+    const toggleSidebar = () => { collapsed.value = !collapsed.value }
+
+    const handleResize = () => {
+      collapsed.value = window.innerWidth < 1024
+    }
+
+    onMounted(() => {
+      loadTasks()
+      handleResize()
+      window.addEventListener('resize', handleResize)
+    })
+
+    onUnmounted(() => {
+      window.removeEventListener('resize', handleResize)
+    })
 
     return {
       t,
@@ -155,329 +197,312 @@ export default {
       tasks,
       addTask,
       deleteTask,
-      toggleTask
+      toggleTask,
+      collapsed,
+      toggleSidebar
     }
   }
 }
 </script>
 
 <style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background: #f8fafc;
-  color: #1e293b;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* -- Root layout -- */
 .app {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   min-height: 100vh;
 }
 
-.top-nav {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+/* -- Sidebar -- */
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: #0f172a;
+  display: flex;
+  flex-direction: column;
   position: sticky;
   top: 0;
-  z-index: 100;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.22s ease;
 }
 
-.nav-container {
-  max-width: 1600px;
-  margin: 0 auto;
+.sidebar.collapsed {
+  width: 64px;
+}
+
+.sidebar-brand {
+  padding: 1.5rem 1.25rem 1.25rem;
+  border-bottom: 1px solid #1e293b;
   display: flex;
   align-items: center;
-  padding: 0 2rem;
-  height: 70px;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.nav-container > .nav-tabs {
-  margin-left: auto;
-  margin-right: 1rem;
-}
-
-.nav-container > .language-switcher {
-  margin-right: 1rem;
-}
-
-.logo {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-
-.logo h1 {
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.subtitle {
-  font-size: 0.813rem;
-  color: #64748b;
-  font-weight: 400;
-  padding-left: 0.75rem;
-  border-left: 1px solid #e2e8f0;
-}
-
-.nav-tabs {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.nav-tabs a {
-  padding: 0.625rem 1.25rem;
-  color: #64748b;
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 0.938rem;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.nav-tabs a:hover {
-  color: #0f172a;
-  background: #f1f5f9;
-}
-
-.nav-tabs a.active {
-  color: #2563eb;
-  background: #eff6ff;
-}
-
-.nav-tabs a.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #2563eb;
-}
-
-.main-content {
+.brand-content {
   flex: 1;
-  max-width: 1600px;
-  width: 100%;
-  margin: 0 auto;
+  min-width: 0;
+}
+
+.brand-full h1 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.brand-full .sidebar-subtitle {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.brand-icon {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+  text-align: center;
+}
+
+/* Toggle button */
+.sidebar-toggle {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+  padding: 0;
+}
+
+.sidebar-toggle:hover {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 0.75rem;
+  flex: 1;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 1rem;
+  border-radius: 8px;
+  color: #94a3b8;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-link:hover {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+.sidebar-link.active {
+  background: #1e40af;
+  color: #ffffff;
+}
+
+.sidebar-icon {
+  font-size: 1rem;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* Label text — prevent layout jump during transition */
+.sidebar-link span:not(.sidebar-icon) {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Collapsed link: center the icon */
+.sidebar.collapsed .sidebar-link {
+  justify-content: center;
+  padding: 0.625rem;
+}
+
+.sidebar-footer {
+  padding: 1rem 0.75rem;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Collapsed footer: center */
+.sidebar.collapsed .sidebar-footer {
+  align-items: center;
+}
+
+/* -- Content area -- */
+.content-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+}
+
+.content-filter-bar {
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.content-main {
+  flex: 1;
   padding: 1.5rem 2rem;
 }
 
-.page-header {
-  margin-bottom: 1.5rem;
-}
-
+/* -- Page header -- */
+.page-header { margin-bottom: 1.5rem; }
 .page-header h2 {
   font-size: 1.875rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #f1f5f9;
   margin-bottom: 0.375rem;
   letter-spacing: -0.025em;
 }
+.page-header p { color: #94a3b8; font-size: 0.938rem; }
 
-.page-header p {
-  color: #64748b;
-  font-size: 0.938rem;
-}
-
+/* -- Stats grid -- */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1.25rem;
   margin-bottom: 1.5rem;
 }
 
+/* -- Stat card -- */
 .stat-card {
-  background: white;
+  background: #1e293b;
   padding: 1.25rem;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   transition: all 0.2s ease;
 }
-
-.stat-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-}
-
+.stat-card:hover { border-color: #475569; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
 .stat-label {
-  color: #64748b;
-  font-size: 0.875rem;
+  color: #94a3b8;
+  font-size: 0.813rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.05em;
   margin-bottom: 0.625rem;
 }
+.stat-value { font-size: 2.25rem; font-weight: 700; color: #f1f5f9; letter-spacing: -0.025em; }
+.stat-card.warning .stat-value { color: #ea580c; }
+.stat-card.success .stat-value { color: #059669; }
+.stat-card.danger .stat-value  { color: #dc2626; }
+.stat-card.info .stat-value    { color: #2563eb; }
+.stat-card.restocking .stat-value { color: #0891b2; }
 
-.stat-value {
-  font-size: 2.25rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.stat-card.warning .stat-value {
-  color: #ea580c;
-}
-
-.stat-card.success .stat-value {
-  color: #059669;
-}
-
-.stat-card.danger .stat-value {
-  color: #dc2626;
-}
-
-.stat-card.info .stat-value {
-  color: #2563eb;
-}
-
+/* -- Card -- */
 .card {
-  background: white;
-  border-radius: 10px;
+  background: #1e293b;
+  border-radius: 12px;
   padding: 1.25rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #334155;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   margin-bottom: 1.25rem;
 }
-
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 1rem;
   padding-bottom: 0.875rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #334155;
 }
+.card-title { font-size: 1.125rem; font-weight: 700; color: #f1f5f9; letter-spacing: -0.025em; }
 
-.card-title {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.table-container {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-thead {
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
-}
-
+/* -- Table -- */
+.table-container { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead { background: #0f172a; border-top: 1px solid #334155; border-bottom: 1px solid #334155; }
 th {
   text-align: left;
-  padding: 0.5rem 0.75rem;
+  padding: 0.625rem 0.875rem;
   font-weight: 600;
-  color: #475569;
+  color: #94a3b8;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-
 td {
-  padding: 0.5rem 0.75rem;
-  border-top: 1px solid #f1f5f9;
-  color: #334155;
+  padding: 0.75rem 0.875rem;
+  border-top: 1px solid #1e293b;
+  color: #cbd5e1;
   font-size: 0.875rem;
 }
+tbody tr { transition: background-color 0.15s ease; }
+tbody tr:hover { background: #334155; }
 
-tbody tr {
-  transition: background-color 0.15s ease;
-}
-
-tbody tr:hover {
-  background: #f8fafc;
-}
-
+/* -- Badges -- */
 .badge {
   display: inline-block;
-  padding: 0.313rem 0.75rem;
+  padding: 0.25rem 0.625rem;
   border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.025em;
 }
+.badge.success    { background: #064e3b; color: #6ee7b7; }
+.badge.warning    { background: #451a03; color: #fcd34d; }
+.badge.danger     { background: #450a0a; color: #fca5a5; }
+.badge.info       { background: #1e3a5f; color: #93c5fd; }
+.badge.increasing { background: #064e3b; color: #6ee7b7; }
+.badge.decreasing { background: #450a0a; color: #fca5a5; }
+.badge.stable     { background: #1e1b4b; color: #a5b4fc; }
+.badge.high       { background: #450a0a; color: #fca5a5; }
+.badge.medium     { background: #451a03; color: #fcd34d; }
+.badge.low        { background: #1e3a5f; color: #93c5fd; }
+.badge.restocking { background: #0c4a6e; color: #67e8f9; }
 
-.badge.success {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.warning {
-  background: #fed7aa;
-  color: #92400e;
-}
-
-.badge.danger {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.badge.info {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.badge.increasing {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.decreasing {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.badge.stable {
-  background: #e0e7ff;
-  color: #3730a3;
-}
-
-.badge.high {
-  background: #fecaca;
-  color: #991b1b;
-}
-
-.badge.medium {
-  background: #fed7aa;
-  color: #92400e;
-}
-
-.badge.low {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.loading {
-  text-align: center;
-  padding: 3rem;
-  color: #64748b;
-  font-size: 0.938rem;
-}
-
+/* -- States -- */
+.loading { text-align: center; padding: 3rem; color: #94a3b8; font-size: 0.938rem; }
 .error {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: #2d1515;
+  border: 1px solid #7f1d1d;
+  color: #fca5a5;
   padding: 1rem;
   border-radius: 8px;
   margin: 1rem 0;

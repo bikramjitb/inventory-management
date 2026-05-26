@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+from datetime import date, timedelta
+import uuid
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -119,6 +121,17 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockingItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_price: float
+
+class RestockingOrderRequest(BaseModel):
+    items: List[RestockingItem]
+    total_value: float
+    warehouse: Optional[str] = None
 
 # API endpoints
 @app.get("/")
@@ -303,6 +316,60 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+CATEGORY_LEAD_TIMES = {
+    "sensors": 7,
+    "power supplies": 7,
+    "circuit boards": 14,
+    "controllers": 14,
+    "actuators": 21,
+}
+
+def get_lead_time_for_sku(sku: str) -> int:
+    """Look up lead time in days based on the item's category."""
+    inv_item = next((i for i in inventory_items if i.get("sku") == sku), None)
+    if inv_item:
+        category = inv_item.get("category", "").lower()
+        return CATEGORY_LEAD_TIMES.get(category, 14)
+    return 14
+
+@app.post("/api/restocking/submit", response_model=Order)
+def submit_restocking_order(request: RestockingOrderRequest):
+    """Submit a restocking order. Appends it to orders with status 'Restocking'."""
+    today = date.today()
+    restocking_count = len([o for o in orders if o.get("order_number", "").startswith("RS-")])
+    order_number = f"RS-{today.strftime('%Y%m%d')}-{restocking_count + 1:03d}"
+
+    order_items = []
+    max_lead_time = 14
+    for item in request.items:
+        lead_time = get_lead_time_for_sku(item.sku)
+        max_lead_time = max(max_lead_time, lead_time)
+        order_items.append({
+            "name": item.name,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "sku": item.sku,
+            "lead_time_days": lead_time,
+        })
+
+    expected = today + timedelta(days=max_lead_time)
+
+    new_order = {
+        "id": str(uuid.uuid4()),
+        "order_number": order_number,
+        "customer": "Internal Restocking",
+        "items": order_items,
+        "status": "Restocking",
+        "order_date": today.isoformat(),
+        "expected_delivery": expected.isoformat(),
+        "total_value": round(request.total_value, 2),
+        "actual_delivery": None,
+        "warehouse": request.warehouse,
+        "category": None,
+    }
+    orders.append(new_order)
+    return new_order
 
 if __name__ == "__main__":
     import uvicorn
