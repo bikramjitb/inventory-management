@@ -25,11 +25,15 @@
           <div class="stat-label">{{ t('status.backordered') }}</div>
           <div class="stat-value">{{ getOrdersByStatus('Backordered').length }}</div>
         </div>
+        <div class="stat-card restocking" v-if="getOrdersByStatus('Restocking').length > 0">
+          <div class="stat-label">Restocking</div>
+          <div class="stat-value">{{ getOrdersByStatus('Restocking').length }}</div>
+        </div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">{{ t('orders.allOrders') }} ({{ orders.length }})</h3>
+          <h3 class="card-title">{{ t('orders.allOrders') }} ({{ regularOrders.length }})</h3>
         </div>
         <div class="table-container">
           <table class="orders-table">
@@ -45,7 +49,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="order in orders" :key="order.id">
+              <tr v-for="order in regularOrders" :key="order.id">
                 <td class="col-order-number"><strong>{{ order.order_number }}</strong></td>
                 <td class="col-customer">{{ translateCustomerName(order.customer) }}</td>
                 <td class="col-items">
@@ -63,11 +67,45 @@
                 </td>
                 <td class="col-status">
                   <span :class="['badge', getOrderStatusClass(order.status)]">
-                    {{ t(`status.${order.status.toLowerCase()}`) }}
+                    {{ order.status === 'Restocking' ? 'Restocking' : t(`status.${order.status.toLowerCase()}`) }}
                   </span>
                 </td>
                 <td class="col-date">{{ formatDate(order.order_date) }}</td>
                 <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
+                <td class="col-value"><strong>{{ currencySymbol }}{{ order.total_value.toLocaleString() }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Submitted Restocking Orders -->
+      <div v-if="restockingOrders.length > 0" class="card restocking-card">
+        <div class="card-header">
+          <h3 class="card-title restocking-title">Submitted Restocking Orders</h3>
+          <span class="badge restocking restocking-count-badge">{{ restockingOrders.length }}</span>
+        </div>
+        <div class="table-container">
+          <table class="orders-table restocking-table">
+            <thead>
+              <tr>
+                <th class="col-order-number">Order Number</th>
+                <th class="col-date">Order Date</th>
+                <th class="col-date">Expected Delivery</th>
+                <th class="col-items">Items</th>
+                <th class="col-lead-times">Lead Times</th>
+                <th class="col-value">Total Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in restockingOrders" :key="order.id">
+                <td class="col-order-number"><strong class="restocking-order-num">{{ order.order_number }}</strong></td>
+                <td class="col-date">{{ formatDate(order.order_date) }}</td>
+                <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
+                <td class="col-items">{{ order.items.length }} item<span v-if="order.items.length !== 1">s</span></td>
+                <td class="col-lead-times">
+                  <span class="lead-times-text">{{ formatLeadTimes(order.items) }}</span>
+                </td>
                 <td class="col-value"><strong>{{ currencySymbol }}{{ order.total_value.toLocaleString() }}</strong></td>
               </tr>
             </tbody>
@@ -105,6 +143,9 @@ export default {
       getCurrentFilters
     } = useFilters()
 
+    const regularOrders = computed(() => orders.value.filter(o => o.status !== 'Restocking'))
+    const restockingOrders = computed(() => orders.value.filter(o => o.status === 'Restocking'))
+
     const loadOrders = async () => {
       try {
         loading.value = true
@@ -138,7 +179,8 @@ export default {
         'Delivered': 'success',
         'Shipped': 'info',
         'Processing': 'warning',
-        'Backordered': 'danger'
+        'Backordered': 'danger',
+        'Restocking': 'restocking'
       }
       return statusMap[status] || 'info'
     }
@@ -153,6 +195,19 @@ export default {
       })
     }
 
+    const formatLeadTimes = (items) => {
+      if (!items || items.length === 0) return '—'
+      const parts = items.map(item => {
+        const sku = item.sku || item.name || 'Item'
+        const days = item.lead_time_days
+        if (days != null) {
+          return `${sku}: ${days}d`
+        }
+        return `${sku}: 14d (standard)`
+      })
+      return parts.join(', ')
+    }
+
     onMounted(loadOrders)
 
     return {
@@ -160,9 +215,12 @@ export default {
       loading,
       error,
       orders,
+      regularOrders,
+      restockingOrders,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
+      formatLeadTimes,
       currencySymbol,
       translateProductName,
       translateCustomerName
@@ -172,6 +230,10 @@ export default {
 </script>
 
 <style scoped>
+.stat-card.restocking .stat-value {
+  color: #0891b2;
+}
+
 /* Fixed table layout to prevent column shifting */
 .orders-table {
   table-layout: fixed;
@@ -275,5 +337,37 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* ---- Restocking Orders Section ---- */
+.restocking-card {
+  border-top: 3px solid #0891b2;
+}
+
+.restocking-title {
+  color: #0e7490;
+}
+
+.restocking-count-badge {
+  margin-left: 0.5rem;
+}
+
+.restocking-order-num {
+  color: #0891b2;
+}
+
+.restocking-table thead th {
+  background: #ecfeff;
+  color: #0e7490;
+}
+
+.col-lead-times {
+  width: 220px;
+}
+
+.lead-times-text {
+  font-size: 0.813rem;
+  color: #475569;
+  font-family: 'SFMono-Regular', Consolas, monospace;
 }
 </style>
